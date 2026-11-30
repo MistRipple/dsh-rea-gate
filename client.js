@@ -32,11 +32,22 @@ window.__ModuleLoader__.load({
       '无法保存会话默认设置，请重试。': 'Could not save the session default. Please try again.',
       '已保存': 'Saved',
       '正在安装（可能需要几分钟）…': 'Installing (this can take a few minutes)…',
-      '安装完成并已自动检测本机环境': 'Installed. The local environment was detected automatically.',
-      '安装失败，请查看输出或点击官方链接手动下载。': 'Installation failed. Check the output or download it manually from the official link.',
+      '引擎安装完成': 'Engine installed',
+      '引擎设置未完成，请查看详细信息。': 'Engine setup is incomplete. See the details.',
       '正在保存路径并重新检测…': 'Saving the path and re-checking…',
       '路径配置已保存并重新检测': 'Path saved and re-checked',
-      '无法保存路径配置，请重试。': 'Could not save the path. Please try again.',
+      '路径设置未完成，请查看详细信息。': 'Path setup is incomplete. See the details.',
+      '正在同步引擎路径…': 'Syncing engine paths…',
+      '已重新同步引擎路径': 'Engine paths synced again',
+      '引擎路径同步失败': 'Could not sync engine paths',
+      '重试同步': 'Retry sync',
+      '已保存的引擎路径已写入 DSH 注册。': 'The saved engine paths are recorded in the DSH registration.',
+      '已保存的引擎路径尚未与 DSH 注册同步。': 'The saved engine paths are out of sync with the DSH registration.',
+      '以下已保存路径尚未与 DSH 注册同步：{}。': 'These saved paths are out of sync with the DSH registration: {}.',
+      '已保存引擎路径，尚未确认 DSH 注册。': 'The engine paths are saved. The DSH registration has yet to be verified.',
+      '引擎配置等待宿主加载。请重新检测，如仍未生效请重启 DSH。': 'The engine configuration is waiting for the host. Re-check, then restart DSH if it is still inactive.',
+      '尚未确认当前宿主使用这些引擎路径。': 'The engine paths in use by the current host are unverified.',
+      '已确认当前宿主使用这些引擎路径。': 'The current host is using these engine paths.',
       '例如': 'e.g.',
       'DSH 的 REA 注册里是另一个值，会话里的 REA 不会用到这里保存的路径。': 'DSH\'s REA registration holds a different value, so sessions will not use the path saved here.',
       '已保存，但还没有写入 DSH 的 REA 注册，会话里的 REA 读不到它。': 'Saved, but not written to DSH\'s REA registration yet, so REA in a session cannot see it.',
@@ -160,7 +171,7 @@ window.__ModuleLoader__.load({
       '可选分析引擎。': 'Optional analysis engine.',
       '{} 环境变量': '{} environment variables',
       '正在安装：{}（可能需要几分钟）…': 'Installing: {} (this can take a few minutes)…',
-      '本机检测通过，在启用 REA 的会话中可直接调用此引擎。': 'The local check passed. This engine can be used directly in sessions where REA is enabled.',
+      '本机引擎检测通过。': 'The local engine check passed.',
       '异常诊断（rea doctor）': 'Problem details (rea doctor)',
       '复制 SHA-256': 'Copy SHA-256',
       '复制 SHA-256 校验值': 'Copy the SHA-256 checksum',
@@ -196,6 +207,12 @@ window.__ModuleLoader__.load({
       '门控已关闭，但本会话仍可见 {} 个 REA 工具': 'The gate is closed, but this session can still see {} REA tools',
       '本会话可见 {} 个 REA 工具': 'This session can see {} REA tools',
       'REA 开': 'REA on',
+      'REA 开（等待宿主加载）': 'REA on (waiting for host)',
+      '宿主尚未加载 REA 工具。': 'The host has yet to load the REA tools.',
+      'REA 开（本会话无工具）': 'REA on (no tools in this session)',
+      '宿主已加载 REA，但本会话还没有可见的工具。': 'The host has loaded REA, but its tools are not visible in this session.',
+      'REA 等待会话': 'REA waiting for session',
+      '会话尚未就绪，无法切换 REA。': 'REA can be switched once the session is ready.',
       'REA 关（未生效）': 'REA off (not effective)',
       'REA 关': 'REA off',
       'REA 未安装': 'REA not installed',
@@ -773,8 +790,9 @@ window.__ModuleLoader__.load({
       'uninstall-full': { pending: t('正在卸载 REA 集成与命令行包…'), success: t('REA 集成与命令行包已彻底卸载') },
       repair: { pending: t('正在重新注册 REA…'), success: t('REA 注册修复步骤已完成') },
       preference: { pending: t('正在保存…'), failure: t('无法保存会话默认设置，请重试。'), success: t('已保存') },
-      'install-engine': { pending: t('正在安装（可能需要几分钟）…'), success: t('安装完成并已自动检测本机环境'), failure: t('安装失败，请查看输出或点击官方链接手动下载。') },
-      'set-env': { pending: t('正在保存路径并重新检测…'), success: t('路径配置已保存并重新检测'), failure: t('无法保存路径配置，请重试。') },
+      'install-engine': { pending: t('正在安装（可能需要几分钟）…'), success: t('引擎安装完成'), failure: t('引擎设置未完成，请查看详细信息。') },
+      'set-env': { pending: t('正在保存路径并重新检测…'), success: t('路径配置已保存并重新检测'), failure: t('路径设置未完成，请查看详细信息。') },
+      'engine-sync': { pending: t('正在同步引擎路径…'), success: t('已重新同步引擎路径'), failure: t('引擎路径同步失败') },
     }
 
     function operationMeta(operation) {
@@ -1276,6 +1294,32 @@ window.__ModuleLoader__.load({
     }
 
     /* Compact single-row overview strip without redundant outer section heading */
+    function engineActivationLabel(activation) {
+      if (!activation) return null
+      if (activation.state === 'ready') return { tone: 'ready', text: t('已确认当前宿主使用这些引擎路径。') }
+      if (activation.state === 'awaiting-host') return { tone: 'attention', text: t('引擎配置等待宿主加载。请重新检测，如仍未生效请重启 DSH。') }
+      return { tone: 'info', text: t('尚未确认当前宿主使用这些引擎路径。') }
+    }
+
+    function envSyncSummary(state) {
+      const sync = state.envSync
+      if (!sync) return null
+      const problems = Array.isArray(sync.problems) ? sync.problems : []
+      if (sync.status === 'registered') return { tone: 'ready', message: t('已保存的引擎路径已写入 DSH 注册。'), problems, retryable: false }
+      if (sync.status === 'out-of-sync' || problems.length > 0) {
+        return {
+          tone: 'attention',
+          message: problems.length > 0
+            ? tt`以下已保存路径尚未与 DSH 注册同步：${problems.map(({ name }) => name).join('、')}。`
+            : t('已保存的引擎路径尚未与 DSH 注册同步。'),
+          problems,
+          retryable: sync.retryable !== false,
+        }
+      }
+      if (sync.status === 'unverified') return { tone: 'info', message: t('已保存引擎路径，尚未确认 DSH 注册。'), problems, retryable: false }
+      return null
+    }
+
     function Lifecycle({ state, updateLookup, pending, feedback, load, run, checkForUpdates, dismissFeedback, dismissUpdateError }) {
       const [confirmUninstall, setConfirmUninstall] = React.useState(false)
       const busy = Boolean(pending) || updateLookup.checking
@@ -1286,11 +1330,11 @@ window.__ModuleLoader__.load({
         : registration === 'missing' ? t('DSH 未注册')
           : registration ? t('DSH 注册异常') : t('DSH 注册待确认')
       const toolCount = state.registeredTools ?? 0
+      const activation = engineActivationLabel(state.engineActivation)
+      const sync = envSyncSummary(state)
       const toolsNotice = toolCount > 0 && registration === 'missing'
         ? t('本机注册已移除，但宿主仍显示已加载工具，可重新检测确认。')
-        : toolCount === 0 && state.installed
-          ? t('工具尚未加载到当前宿主，重新检测后如仍未生效可重启 DSH。')
-          : null
+        : (toolCount === 0 && state.installed ? t('工具尚未加载到当前宿主，重新检测后如仍未生效可重启 DSH。') : null)
 
       const canMaintain = state.installed && !['missing', 'unavailable'].includes(state.cli)
       const isLifecycleOp = (op) => Boolean(op && !['load', 'preference'].includes(op) && !op.startsWith('engine-'))
@@ -1319,6 +1363,9 @@ window.__ModuleLoader__.load({
                 ),
                 (state.installed || toolCount > 0) && h('span', { className: 'rea-badge', 'data-tone': toolCount > 0 ? 'ready' : 'idle' },
                   toolCount > 0 ? tt`宿主已加载 ${toolCount} 个工具` : t('宿主未加载'),
+                ),
+                activation && h('span', { className: 'rea-badge', 'data-tone': activation.tone },
+                  activation.text,
                 ),
               ),
               h('p', { className: 'rea-muted rea-overview-hint', role: 'status' },
@@ -1664,7 +1711,7 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'rea-diag-flat', 'data-tone': engine.verdict === 'path' ? 'idle' : 'ready' },
                 h('p', null, engine.verdict === 'path'
                   ? t('已确认路径存在且类型正确，但 REA 还没有验证它能否运行。点击重新检测，让 REA 再检查一次。')
-                  : t('本机检测通过，在启用 REA 的会话中可直接调用此引擎。')),
+                  : t('本机引擎检测通过。')),
                 passedDetails.length > 0 && h('div', { className: 'rea-path-code', dir: 'ltr' }, passedDetails.join(' · ')),
               )
               : (!engine.checked && engine.configured)
@@ -1756,6 +1803,7 @@ window.__ModuleLoader__.load({
         counts.attention > 0 ? tt`需检查 ${counts.attention}` : null,
         checkedAt ? tt`上次检测 ${checkedAt}` : null,
       ].filter(Boolean)
+      const sync = envSyncSummary(state)
 
       return h(Section, {
         title: t('分析引擎与依赖'),
@@ -1767,19 +1815,19 @@ window.__ModuleLoader__.load({
       },
         h('div', { className: 'rea-group' },
           checkFailure && h('div', { className: 'rea-content' }, h(Feedback, { feedback: checkFailure, onDismiss: dismissFeedback })),
-          state.envSync?.problems?.length > 0 && h('div', {
+          sync && h('div', {
             className: checkFailure ? 'rea-sync-banner rea-divider' : 'rea-sync-banner',
-            'data-tone': 'attention',
+            'data-tone': sync.tone,
             role: 'status',
           },
-            h('p', null, tt`以下路径已保存，但 DSH 的 REA 注册里没有对应的值：${state.envSync.problems.map(({ name }) => name).join('、')}。检测通过也不代表会话里能用，请重新写入注册。`),
-            h(Button, {
+            h('p', null, sync.message),
+            sync.retryable && h(Button, {
               variant: 'outline', size: 'sm', disabled: Boolean(pending),
-              onClick: () => run({ action: 'install' }, 'install'),
-            }, t('重新注册到 DSH')),
+              onClick: () => run({ action: 'retry-sync' }, 'engine-sync'),
+            }, t('重试同步')),
           ),
           groups.map((group, groupIndex) => {
-            const hasAbove = groupIndex > 0 || checkFailure || Boolean(state.envSync?.problems?.length)
+            const hasAbove = groupIndex > 0 || checkFailure || Boolean(sync)
             return h('div', { key: group.id },
               showGroupHeads && h('div', { className: hasAbove ? 'rea-subhead rea-divider' : 'rea-subhead' },
                 h('span', null, group.title),
@@ -1985,10 +2033,15 @@ window.__ModuleLoader__.load({
 
       const installed = state.installed !== false
       const open = state.open === true
+      const registeredTools = Number.isFinite(state.registeredTools) ? state.registeredTools : null
+      const visibleTools = Number.isFinite(state.tools) ? state.tools : null
       const exposed = installed && !open && state.exposed === true
+      const awaitingHost = installed && open && registeredTools === 0
+      const emptySession = installed && open && registeredTools > 0 && visibleTools === 0
+      const sessionReady = state.sessionKnown !== false
       const choose = async (id) => {
         setMenuOpen(false)
-        if (busy || !installed || (id === 'on') === open) return
+        if (busy || !installed || (id === 'on') === open || (id === 'on' && !sessionReady)) return
         setBusy(true)
         setMessage('')
         const next = await post({ session: sessionId, open: id === 'on' })
@@ -1997,10 +2050,18 @@ window.__ModuleLoader__.load({
         setBusy(false)
       }
 
-      const label = installed ? (open ? t('REA 开') : exposed ? t('REA 关（未生效）') : t('REA 关')) : t('REA 未安装')
+      const label = !installed ? t('REA 未安装')
+        : !sessionReady ? t('REA 等待会话')
+          : exposed ? t('REA 关（未生效）')
+            : awaitingHost ? t('REA 开（等待宿主加载）')
+              : emptySession ? t('REA 开（本会话无工具）')
+                : open ? t('REA 开') : t('REA 关')
       const title = message
         || (!installed ? t('REA 未安装，请在侧栏的 REA 面板中安装') : null)
+        || (!sessionReady ? t('会话尚未就绪，无法切换 REA。') : null)
         || (exposed ? tt`门控已关闭，但本会话仍可见 ${state.tools} 个 REA 工具` : null)
+        || (awaitingHost ? t('宿主尚未加载 REA 工具。') : null)
+        || (emptySession ? t('宿主已加载 REA，但本会话还没有可见的工具。') : null)
         || (state.sessionKnown ? tt`本会话可见 ${state.tools} 个 REA 工具` : state.workspace)
         || 'REA'
       const trigger = h('button', {
@@ -2010,7 +2071,7 @@ window.__ModuleLoader__.load({
         'aria-haspopup': 'listbox',
         'aria-expanded': menuOpen,
         title,
-        disabled: busy || !installed,
+        disabled: busy || !installed || (!sessionReady && !open),
         onMouseDown: (event) => event?.preventDefault?.(),
         onClick: () => setMenuOpen(!menuOpen),
       },
@@ -2029,7 +2090,7 @@ window.__ModuleLoader__.load({
             'aria-label': label,
             title,
             value: open ? 'on' : 'off',
-            disabled: busy || !installed,
+            disabled: busy || !installed || (!sessionReady && !open),
             onChange: (event) => { void choose(event.target.value) },
           },
           h('option', { value: 'on' }, t('开启 REA')),

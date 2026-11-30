@@ -2,5 +2,5 @@ url: https://github.com/MistRipple/dsh-rea-gate
 name: MistRipple/dsh-rea-gate
 category: tools
 description:
-  en: Keep REA's reverse-engineering MCP tools installed once per host and expose them only in the workspaces and sessions that ask for them.
-  zh: REA 逆向 MCP 工具在每个宿主只安装一次，只在需要的工作区和会话中向模型开放。
+  en: Keep REA's reverse-engineering MCP tools installed once per host and expose them only in sessions that ask for them, with engine compatibility checks and retryable DSH registration sync.
+  zh: REA 逆向 MCP 工具在每个宿主只安装一次，只在需要的会话中向模型开放，并检查引擎兼容性，支持重试 DSH 注册同步。

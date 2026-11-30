@@ -62,6 +62,20 @@ const uninstalled = findButton(await render(SLOT, { sessionId: 'sess-1' }), 'REA
 assert.equal(uninstalled.props.disabled, true)
 state = live
 
+// An open session with no host tools is explicit about waiting for the host.
+state = { ...state, open: true, registeredTools: 0, tools: 0, sessionKnown: true }
+await pollTimers.at(-1)()
+const waiting = findButton(await render(SLOT, { sessionId: 'sess-1' }), 'REA 开（等待宿主加载）')
+assert.ok(waiting)
+assert.match(waiting.props.title, /宿主尚未加载 REA 工具/)
+
+// Once the host has tools but this session has none, explain the narrower scope.
+state = { ...state, registeredTools: 263, tools: 0 }
+await pollTimers.at(-1)()
+const empty = findButton(await render(SLOT, { sessionId: 'sess-1' }), 'REA 开（本会话无工具）')
+assert.ok(empty)
+assert.match(empty.props.title, /本会话还没有可见的工具/)
+
 // Another surface closes the gate; the next poll must correct the chip.
 assert.ok(pollTimers.length > 0)
 state = { ...state, open: false, tools: 0 }

@@ -7,9 +7,9 @@
  * mcp__rea__* definitions never reach that session's prompt. Opening the gate
  * disposes that mask, which takes effect immediately in the same session.
  *
- * A gate that cannot hide anything yet (REA still connecting, a failed restrict
- * call, tools added by an update) is retried by a sweep and reported through
- * `exposed`, instead of silently leaving the session unmasked.
+ * Registry changes refresh closed gates synchronously when REA reconnects or
+ * gains tools. The periodic sweep retries failed restrictions. A closed gate
+ * that still has visible tools is reported through `exposed`.
  *
  * Layout: lib/state.js is the saved default and engine settings, lib/rea-cli.js
  * the REA/npm/brew calls, lib/engines.js engine settings; this file is the gate,
@@ -29,7 +29,7 @@ import {
   resolveNpmGlobalBin,
   runCommand,
 } from './lib/rea-cli.js'
-import { canDownload, enginesRoot, installEngineByDownload } from './lib/engine-download.js'
+import { canDownload, enginesRoot, GHIDRA_MIN_JAVA_MAJOR, installEngineByDownload } from './lib/engine-download.js'
 import { pickPath } from './lib/pick-path.js'
 import { compareEnv, readRegisteredEnv } from './lib/registration-env.js'
 import {
@@ -128,6 +128,7 @@ export function apply(ctx) {
   const log = ctx.logger?.('dsh-rea-gate')
   /** The host's live-agent table; used when a session predates a plugin reload. */
   let liveAgents
+  let applyingMask = false
   ctx.inject(['agents'], (agentCtx) => {
     liveAgents = agentCtx.agents
     agentCtx.effect(() => () => {
@@ -209,7 +210,69 @@ export function apply(ctx) {
 
   async function syncRegistrationWithEnv(state, extraDirs = []) {
     if (process.env.REA_GATE_SKIP_DOCTOR === '1') return { ok: true, out: '', err: '' }
-    return runCommand('rea', COMMANDS.install, 180_000, { env: effectiveEnv(state), extraDirs })
+    const env = effectiveEnv(state)
+    const result = await runCommand('rea', COMMANDS.install, 180_000, { env, extraDirs })
+    if (result.code !== 'ENOENT' || extraDirs.length > 0 || process.env.REA_BIN) return result
+    const npmBin = await resolveNpmGlobalBin()
+    return npmBin ? syncRegistrationWithEnv(state, [npmBin]) : result
+  }
+
+  function dshRegistration(report = diagnosis.report) {
+    return (report?.identity?.registrations ?? report?.registrations)?.find((item) => item.client === 'dsh')
+  }
+
+  async function syncEngineEnv(tr, { engineId, logs = [] } = {}) {
+    const state = readState()
+    const result = await syncRegistrationWithEnv(state)
+    await diagnosing
+    await inspectRea(true)
+    const sync = envSyncView(state, dshRegistration())
+    const output = [...logs, result.ok ? '' : result.err || result.out].filter(Boolean).join('\n').slice(0, 8_000)
+    const done = (ok, message) => ({ ok, ...(ok ? {} : { status: 422 }), message: [message, output].filter(Boolean).join('\n') })
+    if (!result.ok || (process.env.REA_GATE_SKIP_DOCTOR !== '1' && sync?.status !== 'registered')) {
+      return done(false, tr(
+        '引擎路径已保存在插件中，DSH 注册同步尚未通过。请检查输出后重试同步。',
+        'Engine paths were saved in the plugin, but DSH registration synchronization was not verified. Review the output and retry synchronization.',
+      ))
+    }
+    if (engineId) {
+      const engine = doctorEngineState(diagnosis.report, state, detectHomebrewPrefix(), tr).find(({ id }) => id === engineId)
+      if (!engine?.available || (engineId === 'ghidra' && engine.verdict !== 'rea')) {
+        return done(false, tr(
+          '引擎已安装，路径已写入 DSH 注册，但可用性检测未通过。请查看该引擎的检测详情。',
+          'The engine was installed and its paths are in the DSH registration, but readiness could not be verified. See the engine checks for details.',
+        ))
+      }
+    }
+    return done(true, '')
+  }
+
+  function saveEngineEnv(values) {
+    return updateState((state) => {
+      for (const [key, value] of Object.entries(values)) {
+        if (value) {
+          state.env[key] = value
+          state.clearedEnv.delete(key)
+        } else if (Object.hasOwn(state.env, key) || state.clearedEnv.has(key)) {
+          delete state.env[key]
+          state.clearedEnv.add(key)
+        }
+      }
+    })
+  }
+
+  function savedEngineEnvError(tr) {
+    return { ok: false, message: tr('无法保存引擎环境变量配置。', 'Could not save the engine environment settings.') }
+  }
+
+  function retryEngineSync(tr) {
+    return exclusive(async () => {
+      const state = readState()
+      if (Object.keys(state.env).length === 0 && state.clearedEnv.size === 0) {
+        return { ok: false, status: 400, message: tr('没有需要同步的引擎路径。', 'There are no engine paths to synchronize.') }
+      }
+      return syncEngineEnv(tr)
+    }, tr)
   }
 
   /**
@@ -303,6 +366,29 @@ export function apply(ctx) {
     }
     if (!brewPrefix) return downloadEngine(engineId, tr)
     return exclusive(async () => {
+      const logs = []
+      if (engineId === 'ghidra') {
+        const before = readState()
+        const java = probeJavaHome(effectiveEnv(before), brewPrefix, { minimumMajor: GHIDRA_MIN_JAVA_MAJOR })
+        if (java.configured && !java.available) {
+          return {
+            ok: false,
+            status: 422,
+            message: tr(
+              `当前 JAVA_HOME 不兼容 Ghidra，需要 Java ${GHIDRA_MIN_JAVA_MAJOR}+，当前为 ${java.major ?? '未知版本'}。请更换 JAVA_HOME 后重试。`,
+              `The configured JAVA_HOME is incompatible with Ghidra. Java ${GHIDRA_MIN_JAVA_MAJOR}+ is required, but this JDK is ${java.major ?? 'unknown'}. Change JAVA_HOME and retry.`,
+            ),
+          }
+        }
+        if (!java.available) {
+          const javaInstall = await runCommand('brew', ENGINE_INSTALLERS.java.args, 600_000)
+          if (!javaInstall.ok) {
+            const output = (javaInstall.err || javaInstall.out).slice(0, 12_000)
+            return { ok: false, message: output || 'Homebrew could not install a compatible JDK.' }
+          }
+          logs.push(javaInstall.out)
+        }
+      }
       const brewResult = await runCommand('brew', installer.args, 600_000)
       if (!brewResult.ok) {
         const output = (brewResult.err || brewResult.out).slice(0, 12_000)
@@ -313,12 +399,12 @@ export function apply(ctx) {
       if (engineId === 'ghidra') {
         const ghidraDir = join(brewPrefix, 'opt', 'ghidra', 'libexec')
         if (existsSync(ghidraDir)) discovered.GHIDRA_INSTALL_DIR = ghidraDir
-        const javaInfo = probeJavaHome(effectiveEnv(state), brewPrefix)
+        const javaInfo = probeJavaHome(effectiveEnv(state), brewPrefix, { minimumMajor: GHIDRA_MIN_JAVA_MAJOR })
         if (javaInfo.available && javaInfo.home && !state.env.JAVA_HOME && !process.env.JAVA_HOME?.trim()) {
           discovered.JAVA_HOME = javaInfo.home
         }
       } else if (engineId === 'java') {
-        const preferred = join(brewPrefix, 'opt', 'openjdk@21', 'libexec/openjdk.jdk/Contents/Home')
+        const preferred = join(brewPrefix, 'opt', 'openjdk@25', 'libexec/openjdk.jdk/Contents/Home')
         const javaHome = existsSync(join(preferred, 'bin', 'java'))
           ? preferred
           : probeJavaHome(effectiveEnv(state), brewPrefix).home
@@ -331,17 +417,9 @@ export function apply(ctx) {
         if (existsSync(bin)) discovered.REA_ADB_PATH = bin
       }
 
-      const logs = [brewResult.out].filter(Boolean)
-      if (Object.keys(discovered).length > 0) {
-        updateState((current) => { current.env = { ...current.env, ...discovered } })
-        const sync = await syncRegistrationWithEnv(readState())
-        if (!sync.ok && sync.code !== 'ENOENT') {
-          logs.push(sync.err || sync.out)
-        }
-      }
-      await diagnosing
-      await inspectRea(true)
-      return { ok: true, message: logs.join('\n').slice(0, 12_000) }
+      logs.push(brewResult.out)
+      if (Object.keys(discovered).length > 0 && !saveEngineEnv(discovered)) return savedEngineEnvError(tr)
+      return syncEngineEnv(tr, { engineId, logs })
     }, tr)
   }
 
@@ -357,9 +435,15 @@ export function apply(ctx) {
         installed = await installEngineByDownload(engineId, {
           root: enginesRoot(),
           run: (command, args, timeout) => runCommand(command, args, timeout),
-          hasJava: () => {
+          hasJava: (minimumMajor, maximumMajor) => {
             const state = readState()
-            return probeJavaHome(effectiveEnv(state), null).available
+            const java = probeJavaHome(effectiveEnv(state), null, { minimumMajor, maximumMajor })
+            if (java.configured && !java.available) {
+              throw new Error(java.reason === 'incompatible'
+                ? `Configured JAVA_HOME is Java ${java.major ?? 'unknown'}, but this engine needs Java ${minimumMajor ?? '8'}${maximumMajor ? `-${maximumMajor}` : '+'}.`
+                : 'Configured JAVA_HOME does not contain a usable JDK.')
+            }
+            return java.available ? java.home : false
           },
         })
       } catch (error) {
@@ -367,14 +451,8 @@ export function apply(ctx) {
       }
       const discovered = { ...installed.discovered }
       const logs = [...installed.logs]
-      if (Object.keys(discovered).length > 0) {
-        updateState((current) => { current.env = { ...current.env, ...discovered } })
-        const sync = await syncRegistrationWithEnv(readState())
-        if (!sync.ok && sync.code !== 'ENOENT') logs.push(sync.err || sync.out)
-      }
-      await diagnosing
-      await inspectRea(true)
-      return { ok: true, message: logs.join('\n').slice(0, 12_000) }
+      if (Object.keys(discovered).length > 0 && !saveEngineEnv(discovered)) return savedEngineEnvError(tr)
+      return syncEngineEnv(tr, { engineId, logs })
     }, tr)
   }
 
@@ -396,29 +474,10 @@ export function apply(ctx) {
       cleaned[key] = checked.value
     }
     return exclusive(async () => {
-      let changed = false
-      const saved = updateState((state) => {
-        for (const [key, value] of Object.entries(cleaned)) {
-          if ((state.env[key] ?? '') === value) continue
-          changed = true
-          if (value) state.env[key] = value
-          else delete state.env[key]
-        }
-      })
-      if (!saved) {
-        return { ok: false, message: tr('无法保存引擎环境变量配置。', 'Could not save the engine environment settings.') }
-      }
-      let syncNote = ''
-      // Clearing a value changes the registration just as much as setting one.
-      if (changed) {
-        const sync = await syncRegistrationWithEnv(readState())
-        if (!sync.ok && sync.code !== 'ENOENT') {
-          syncNote = (sync.err || sync.out).slice(0, 4_000)
-        }
-      }
-      await diagnosing
-      await inspectRea(true)
-      return { ok: true, message: syncNote }
+      const saved = saveEngineEnv(cleaned)
+      if (!saved) return savedEngineEnvError(tr)
+      // Always retry, including when the user submits the same value again.
+      return syncEngineEnv(tr)
     }, tr)
   }
 
@@ -429,21 +488,15 @@ export function apply(ctx) {
    * since. Returns true when nothing is left to hide, false when the agent
    * still needs another attempt.
    */
-  function closeGate(agent) {
+  function closeGate(agent, registered = reaNames(ctx)) {
     const masks = gates.get(agent) ?? []
-    const names = masks.length === 0 ? reaNames(ctx) : reaNames(ctx, agent)
+    const names = masks.length === 0 ? registered : reaNames(ctx, agent)
     if (names.length === 0) {
-      // Either the agent is already fully hidden, or REA is not registered yet
-      // (the MCP server connects after startup or after an update). In the
-      // second case the sweep retries once the tools show up.
-      if (masks.length === 0) {
-        log?.warn?.('REA tools are not registered yet; the gate will close once they appear')
-        pendingGates.add(agent)
-        return false
-      }
+      // No names can be masked yet. The registry event will see them when REA connects.
       pendingGates.delete(agent)
-      return true
+      return masks.length > 0
     }
+    applyingMask = true
     try {
       masks.push(agent.ctx.tools.restrict({ deny: names }))
       gates.set(agent, masks)
@@ -453,6 +506,8 @@ export function apply(ctx) {
       log?.warn?.(`could not hide REA tools: ${error?.message ?? error}`)
       pendingGates.add(agent)
       return false
+    } finally {
+      applyingMask = false
     }
   }
 
@@ -493,7 +548,19 @@ export function apply(ctx) {
     const signature = registered.join('\n')
     if (signature === sweptSignature && pendingGates.size === 0) return
     sweptSignature = signature
-    for (const agent of [...closedAgents]) closeGate(agent)
+    for (const agent of [...closedAgents]) closeGate(agent, registered)
+  }
+
+  // The agent loop captures its tool set before agent/pre-step. Apply new masks
+  // during the registry notification itself, before the next step can capture it.
+  try {
+    ctx.on('tools/change', () => {
+      if (!applyingMask && closedAgents.size > 0) sweepGates()
+    })
+  } catch (error) {
+    // Older Hosts may not expose this notification. The periodic sweep remains
+    // the compatibility fallback.
+    log?.warn?.(`tools/change notification unavailable: ${error?.message ?? error}`)
   }
 
   /** Apply the saved policy to agents that existed before this plugin instance loaded. */
@@ -573,6 +640,26 @@ export function apply(ctx) {
     return updateState((state) => { state.default = open })
   }
 
+  function envSyncView(state, registration) {
+    const registeredEnv = registration?.state === 'missing' ? { ok: false } : readRegisteredEnv(registration?.config_path)
+    const hasSaved = Object.keys(state.env).length > 0 || state.clearedEnv.size > 0
+    if (!registeredEnv.ok) return hasSaved ? { status: 'unverified', problems: [], retryable: true } : null
+    const expected = { ...state.env }
+    for (const name of state.clearedEnv) {
+      const inherited = process.env[name]?.trim()
+      if (inherited) expected[name] = inherited
+    }
+    const problems = compareEnv(expected, registeredEnv.env)
+    for (const name of state.clearedEnv) {
+      if (!expected[name] && Object.hasOwn(registeredEnv.env, name)) problems.push({ name, state: 'different' })
+    }
+    return {
+      status: problems.length > 0 ? 'out-of-sync' : 'registered',
+      problems,
+      retryable: problems.length > 0,
+    }
+  }
+
   function stateFor(sessionId, tr = english) {
     const entry = sessionId ? sessionEntry(sessionId) : undefined
     const workspace = entry?.workspace ?? null
@@ -592,15 +679,23 @@ export function apply(ctx) {
     const brewPrefix = detectHomebrewPrefix()
     // The paths saved in the panel only work in a session if DSH's REA
     // registration carries them too; `rea doctor` cannot tell.
-    const registeredEnv = registration?.state === 'missing' ? { ok: false } : readRegisteredEnv(registration?.config_path)
-    const envProblems = registeredEnv.ok ? compareEnv(state.env, registeredEnv.env) : []
+    const envSync = envSyncView(state, registration)
+    const envProblems = envSync?.problems ?? []
     const problemOf = new Map(envProblems.map(({ name, state: problem }) => [name, problem]))
     const engines = doctorEngineState(report, state, brewPrefix, tr).map((engine) => ({
       ...engine,
-      variables: engine.variables.map((variable) => (registeredEnv.ok && variable.value
+      variables: engine.variables.map((variable) => (envSync
         ? { ...variable, sync: problemOf.get(variable.name) ?? 'ok' }
         : variable)),
     }))
+    const engineActivation = envSync
+      ? {
+        state: envSync.status === 'registered'
+          ? (liveServer?.state === 'connected' ? 'ready' : 'awaiting-host')
+          : envSync.status,
+        liveServer: liveServer?.state ?? 'unknown',
+      }
+      : null
     return {
       open,
       // The gate is closed but the session can still see REA tools.
@@ -628,7 +723,8 @@ export function apply(ctx) {
       sessionKnown: entry !== undefined,
       capabilities: { homebrew: Boolean(brewPrefix) },
       // `null` when the registration could not be read back.
-      envSync: registeredEnv.ok ? { problems: envProblems } : null,
+      envSync,
+      engineActivation,
       engines,
     }
   }
@@ -715,6 +811,10 @@ export function apply(ctx) {
             }
             if (body?.action === 'set-env' && body.values && typeof body.values === 'object') {
               const result = await setEngineEnv(body.values, tr)
+              return json({ ...stateFor(undefined, tr), ...result }, outcomeStatus(result))
+            }
+            if (body?.action === 'retry-sync') {
+              const result = await retryEngineSync(tr)
               return json({ ...stateFor(undefined, tr), ...result }, outcomeStatus(result))
             }
             if (body?.action === 'pick-path' && (body.kind === 'dir' || body.kind === 'file')) {

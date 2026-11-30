@@ -22,6 +22,7 @@ writeFileSync(stateFile, JSON.stringify({ default: false }))
 let registered = ['other_tool']
 const routes = new Map()
 let onAgentCreated
+let onToolsChange
 let tool
 const warnings = []
 
@@ -33,6 +34,7 @@ const ctx = {
   },
   on: (event, listener) => {
     if (event === 'agent/created') onAgentCreated = listener
+    else if (event === 'tools/change') onToolsChange = listener
   },
   effect: (effect) => effect(),
   inject: (services, callback) => {
@@ -73,10 +75,12 @@ const readState = async (id) => (await routes.get('/api/dsh-rea-gate/state').fet
 //    and that is reported instead of swallowed.
 const early = makeAgent('early', '/projects/a')
 onAgentCreated({ agent: early })
-assert.ok(warnings.some((message) => /not registered yet/.test(message)))
+assert.equal(early.ctx.visible().length, 1)
+assert.equal(warnings.some((message) => /not registered yet/.test(message)), false)
 
 // 2. REA connects afterwards. The next state read closes the gap.
 registered = ['other_tool', 'mcp__rea__one', 'mcp__rea__two']
+onToolsChange?.()
 const afterConnect = await readState('early')
 assert.deepEqual(early.ctx.visible(), ['other_tool'])
 assert.equal(afterConnect.open, false)

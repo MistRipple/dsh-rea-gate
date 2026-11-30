@@ -49,7 +49,7 @@ const ctx = {
   on: (event, listener) => {
     if (event === 'agent/created') onAgentCreated = listener
     else if (event === 'agent/disposed') onAgentDisposed = listener
-    else assert.fail(`unexpected event ${event}`)
+    else assert.equal(event, 'tools/change')
   },
   effect: (effect) => effect(),
   inject: (services, callback) => {

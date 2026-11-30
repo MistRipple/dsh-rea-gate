@@ -25,7 +25,7 @@ mkdirSync(process.env.DSH_HOME)
 writeFileSync(join(process.env.DSH_HOME, 'rea-gate.json'), JSON.stringify({ default: true, workspaces: { '/old': true } }))
 const loaded = readState()
 assert.equal(loaded.default, true)
-assert.deepEqual(Object.keys(loaded), ['default', 'env'], 'no workspaces key is kept')
+assert.deepEqual(Object.keys(loaded), ['default', 'env', 'clearedEnv'], 'no workspaces key is kept')
 assert.deepEqual(Object.keys(loaded.env), [])
 assert.ok(writeState(readState()))
 assert.deepEqual(JSON.parse(readFileSync(join(process.env.DSH_HOME, 'rea-gate.json'), 'utf8')), { default: true })
@@ -48,18 +48,22 @@ if (process.platform === 'win32') assert.deepEqual(backslash, { ok: true, value:
 else assert.ok(backslash.message.includes(home), 'the `~` is expanded even where `\\` is not a separator')
 
 // JDK discovery: JAVA_HOME wins, `java.exe` counts, and each platform scans its own folders.
-const jdk = (dir, exe = 'java') => {
+const jdk = (dir, exe = 'java', version = '17.0.9') => {
   mkdirSync(join(dir, 'bin'), { recursive: true })
-  writeFileSync(join(dir, 'bin', exe), '')
+  const suffix = exe.endsWith('.exe') ? '.exe' : ''
+  for (const name of ['java', 'javac']) writeFileSync(join(dir, 'bin', name + suffix), name, { mode: 0o755 })
+  writeFileSync(join(dir, 'release'), `JAVA_VERSION="${version}"\n`)
   return dir
 }
 const winJdk = jdk(join(root, 'pf', 'Eclipse Adoptium', 'jdk-17.0.9'), 'java.exe')
-const newerWinJdk = jdk(join(root, 'pf', 'Eclipse Adoptium', 'jdk-21.0.1'), 'java.exe')
+const newerWinJdk = jdk(join(root, 'pf', 'Eclipse Adoptium', 'jdk-21.0.1'), 'java.exe', '21.0.1')
 const winEnv = { ProgramFiles: join(root, 'pf') }
 assert.deepEqual(probeJavaHome({ JAVA_HOME: winJdk }, null, { platform: 'win32' }), { available: true, home: winJdk, configured: true })
 assert.equal(probeJavaHome(winEnv, null, { platform: 'win32' }).home, newerWinJdk, 'the newest JDK folder is preferred')
-assert.equal(probeJavaHome({ JAVA_HOME: join(root, 'missing'), ...winEnv }, null, { platform: 'win32' }).home, newerWinJdk)
+assert.equal(probeJavaHome({ JAVA_HOME: join(root, 'missing'), ...winEnv }, null, { platform: 'win32' }).home, join(root, 'missing'), 'an explicit JAVA_HOME is never silently replaced')
 assert.deepEqual(probeJavaHome({}, null, { platform: 'win32' }), { available: false, home: null, configured: false })
+assert.equal(probeJavaHome(winEnv, null, { platform: 'win32', minimumMajor: 25 }).reason, 'incompatible')
+assert.equal(probeJavaHome({ JAVA_HOME: winJdk }, null, { platform: 'win32', minimumMajor: 25 }).reason, 'incompatible')
 const brewOpt = join(root, 'brew')
 const brewJdk = jdk(join(brewOpt, 'opt', 'openjdk@21', 'libexec/openjdk.jdk/Contents/Home'))
 jdk(join(brewOpt, 'opt', 'not-a-jdk', 'libexec/openjdk.jdk/Contents/Home'))

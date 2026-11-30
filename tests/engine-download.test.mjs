@@ -114,7 +114,10 @@ const serve = (url, bytes) => files.set(url, Buffer.from(bytes))
 const ghidraZip = makeZip([
   { name: 'ghidra_12.2_PUBLIC/' },
   { name: 'ghidra_12.2_PUBLIC/ghidraRun', data: '#!/bin/sh\n', mode: 0o755 },
-  { name: 'ghidra_12.2_PUBLIC/Ghidra/application.properties', data: 'v=12.2' },
+  { name: 'ghidra_12.2_PUBLIC/ghidraRun.bat', data: '@echo off\r\n' },
+  { name: 'ghidra_12.2_PUBLIC/support/analyzeHeadless', data: '#!/bin/sh\n', mode: 0o755 },
+  { name: 'ghidra_12.2_PUBLIC/support/analyzeHeadless.bat', data: '@echo off\r\n' },
+  { name: 'ghidra_12.2_PUBLIC/Ghidra/application.properties', data: 'application.version=12.2\napplication.java.min=25\napplication.java.max=\n' },
 ])
 serve('https://github.com/dl/ghidra_12.2_PUBLIC_20261016.zip', ghidraZip)
 const adbZip = (adb) => makeZip([{ name: 'platform-tools/' }, { name: `platform-tools/${adb}`, data: 'adb', mode: 0o755 }])
@@ -123,10 +126,12 @@ serve('https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip',
 const jar = Buffer.from('PK-fake-jar')
 serve('https://github.com/dl/apktool_3.0.3.jar', jar)
 const jdkZip = makeZip([
-  { name: 'jdk-21.0.13+2/' },
-  { name: 'jdk-21.0.13+2/bin/java.exe', data: 'java', mode: 0o755 },
+  { name: 'jdk-25.0.1+8/' },
+  { name: 'jdk-25.0.1+8/bin/java.exe', data: 'java', mode: 0o755 },
+  { name: 'jdk-25.0.1+8/bin/javac.exe', data: 'javac', mode: 0o755 },
+  { name: 'jdk-25.0.1+8/release', data: 'JAVA_VERSION=\"25.0.1\"\n' },
 ])
-serve('https://github.com/dl/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip', jdkZip)
+serve('https://github.com/dl/OpenJDK25U-jdk_x64_windows_hotspot_25.0.1_8.zip', jdkZip)
 
 function vendor(url) {
   requests.push(url)
@@ -144,9 +149,10 @@ function vendor(url) {
     })
   }
   if (url.startsWith('https://api.adoptium.net/')) {
-    const os = new URL(url).searchParams.get('os')
-    assert.equal(os, 'windows', 'the test only serves a Windows JDK')
-    return json([{ binary: { package: { name: 'OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip', link: 'https://github.com/dl/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip', checksum: sha256(jdkZip) } } }])
+    const request = new URL(url)
+    assert.equal(request.pathname, '/v3/assets/latest/25/hotspot')
+    assert.equal(request.searchParams.get('os'), 'windows', 'the test only serves a Windows JDK')
+    return json([{ binary: { package: { name: 'OpenJDK25U-jdk_x64_windows_hotspot_25.0.1_8.zip', link: 'https://github.com/dl/OpenJDK25U-jdk_x64_windows_hotspot_25.0.1_8.zip', checksum: sha256(jdkZip) } } }])
   }
   if (url.endsWith('repository2-3.xml')) {
     const archive = (host, name, bytes) => `<archive><complete><size>1</size><checksum type="sha1">${sha1(bytes)}</checksum><url>${name}</url></complete><host-os>${host}</host-os></archive>`
@@ -172,7 +178,7 @@ assert.deepEqual(readdirSync(join(enginesRoot(), '.tmp')), [], 'no scratch files
 // An engine that needs a JDK installs one first when none is found; here that is a Windows JDK.
 const again = requests.length
 const win = await installEngineByDownload('apktool', base({ platform: 'win32', arch: 'x64', hasJava: () => false }))
-assert.match(win.discovered.JAVA_HOME, /rea-engines[\\/]java[\\/]OpenJDK21U/)
+assert.match(win.discovered.JAVA_HOME, /rea-engines[\\/]java[\\/]OpenJDK25U/)
 assert.ok(existsSync(join(win.discovered.JAVA_HOME, 'bin', 'java.exe')))
 assert.match(win.discovered.REA_APKTOOL_COMMAND, /apktool\.bat$/)
 assert.match(readFileSync(win.discovered.REA_APKTOOL_COMMAND, 'utf8'), /%~dp0apktool\.jar/)
@@ -191,21 +197,39 @@ if (process.platform !== 'win32') {
   const apktool = await installEngineByDownload('apktool', base({ platform: 'linux', arch: 'x64', hasJava: () => true }))
   const wrapper = apktool.discovered.REA_APKTOOL_COMMAND
   assert.ok(statSync(wrapper).mode & 0o111, 'the wrapper is executable')
-  const ghidra = await installEngineByDownload('ghidra', base({ platform: 'linux', arch: 'x64', hasJava: () => true }))
+  assert.notEqual(wrapper, win.discovered.REA_APKTOOL_COMMAND)
+  assert.ok(existsSync(win.discovered.REA_APKTOOL_COMMAND), 'a same-version install keeps the old platform launcher')
+  const oldGhidra = join(enginesRoot(), 'ghidra', 'ghidra_12.1_old')
+  mkdirSync(oldGhidra, { recursive: true })
+  writeFileSync(join(oldGhidra, 'ghidraRun'), 'older launcher')
+  const ghidra = await installEngineByDownload('ghidra', base({
+    platform: 'linux',
+    arch: 'x64',
+    hasJava: (minimumMajor, maximumMajor) => {
+      assert.equal(minimumMajor, 25)
+      assert.equal(maximumMajor, null)
+      return '/example/jdk-25'
+    },
+  }))
+  assert.equal(ghidra.discovered.JAVA_HOME, '/example/jdk-25')
+  assert.equal(readFileSync(join(oldGhidra, 'ghidraRun'), 'utf8'), 'older launcher')
   assert.equal(ghidra.discovered.GHIDRA_INSTALL_DIR, join(enginesRoot(), 'ghidra', 'ghidra_12.2_PUBLIC_20261016'))
   assert.ok(statSync(join(ghidra.discovered.GHIDRA_INSTALL_DIR, 'ghidraRun')).mode & 0o111)
 
   // A tar.gz (Temurin on macOS and Linux) goes through the system tar.
   const tarSrc = join(root, 'tarsrc')
-  mkdirSync(join(tarSrc, 'jdk-21.0.13+2', 'bin'), { recursive: true })
-  writeFileSync(join(tarSrc, 'jdk-21.0.13+2', 'bin', 'java'), '')
+  mkdirSync(join(tarSrc, 'jdk-25.0.1+8', 'bin'), { recursive: true })
+  writeFileSync(join(tarSrc, 'jdk-25.0.1+8', 'bin', 'java'), 'java', { mode: 0o755 })
+  writeFileSync(join(tarSrc, 'jdk-25.0.1+8', 'bin', 'javac'), 'javac', { mode: 0o755 })
+  writeFileSync(join(tarSrc, 'jdk-25.0.1+8', 'release'), 'JAVA_VERSION="25.0.1"\n')
   const tgz = join(root, 'jdk.tar.gz')
-  execFileSync('tar', ['-czf', tgz, '-C', tarSrc, 'jdk-21.0.13+2'])
+  execFileSync('tar', ['-czf', tgz, '-C', tarSrc, 'jdk-25.0.1+8'])
   const tgzBytes = readFileSync(tgz)
   const tarFetch = async (url) => {
     url = String(url)
     if (url.startsWith('https://api.adoptium.net/')) {
-      return new Response(JSON.stringify([{ binary: { package: { name: 'OpenJDK21U-jdk_x64_linux_hotspot_21.tar.gz', link: 'https://github.com/dl/jdk.tar.gz', checksum: sha256(tgzBytes) } } }]))
+      assert.equal(new URL(url).pathname, '/v3/assets/latest/25/hotspot')
+      return new Response(JSON.stringify([{ binary: { package: { name: 'OpenJDK25U-jdk_x64_linux_hotspot_25.tar.gz', link: 'https://github.com/dl/jdk.tar.gz', checksum: sha256(tgzBytes) } } }]))
     }
     return new Response(tgzBytes)
   }

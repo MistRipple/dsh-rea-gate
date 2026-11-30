@@ -22,7 +22,7 @@ const ctx = {
   },
   on: (event, listener) => {
     if (event === 'agent/created') onAgentCreated = listener
-    else assert.equal(event, 'agent/disposed')
+    else assert.ok(['agent/disposed', 'tools/change'].includes(event))
   },
   effect: (effect) => effect(),
   inject: (services, callback) => {

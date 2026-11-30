@@ -15,6 +15,8 @@ let state = {
   checkedAt: Date.now(),
   default: false,
   registration: { state: 'aligned', path: '/Users/example/.dsh/cordis.patch.yml' },
+  engineActivation: { state: 'ready' },
+  envSync: { status: 'registered', problems: [], retryable: false },
   capabilities: { homebrew: true },
   workspaces: [{ path: '/Users/example/code/sample-app', open: true }],
   engines: [
@@ -122,6 +124,17 @@ globalThis.fetch = async (_url, init) => {
     if (body.action === 'pick-path') {
       return pickAnswer
     }
+    if (body.action === 'retry-sync') {
+      return {
+        ok: false,
+        json: async () => ({
+          ...state,
+          ok: false,
+          message: 'DSH registration is unavailable',
+          envSync: { status: 'out-of-sync', retryable: true, problems: [{ name: 'REA_JADX_MCP_JAR', state: 'missing' }] },
+        }),
+      }
+    }
     if (body.action === 'set-env') {
       const [key, value] = Object.entries(body.values)[0]
       state = {
@@ -144,6 +157,7 @@ const initial = await render('main')
 
 // Overview shows loaded tool count and version.
 assert.match(text(initial), /REA 6\.10\.1 DSH 已注册 宿主已加载 263 个工具/)
+assert.match(text(initial), /已确认当前宿主使用这些引擎路径/)
 
 // Ready engine (Ghidra) starts collapsed and shows its detected version badge.
 const ghidraTrigger = findButton(initial, 'Ghidra')
@@ -195,17 +209,18 @@ assert.doesNotMatch(text(kunaPathOnly), /可用/)
 const syncedState = state
 state = {
   ...state,
-  envSync: { problems: [{ name: 'REA_JADX_MCP_JAR', state: 'missing' }] },
+  engineActivation: { state: 'unverified' },
+  envSync: { status: 'out-of-sync', retryable: true, problems: [{ name: 'REA_JADX_MCP_JAR', state: 'missing' }] },
   engines: state.engines.map((engine) => engine.id === 'jadx'
     ? { ...engine, variables: engine.variables.map((variable) => ({ ...variable, value: '/x/jadx.jar', set: true, sync: 'missing' })) }
     : engine),
 }
 await findButton(await render('main'), '重新检测').props.onClick()
 const unsynced = await render('main')
-assert.match(text(unsynced), /以下路径已保存，但 DSH 的 REA 注册里没有对应的值：REA_JADX_MCP_JAR/)
-assert.match(text(findElement(unsynced, ({ type, props }) => type === 'div' && props['data-tone'] === 'attention' && props.role === 'status')), /重新注册到 DSH/)
-await findButton(unsynced, '重新注册到 DSH').props.onClick()
-assert.deepEqual(posts.at(-1), { action: 'install' })
+assert.match(text(unsynced), /以下已保存路径尚未与 DSH 注册同步：REA_JADX_MCP_JAR/)
+assert.match(text(findElement(unsynced, ({ type, props }) => type === 'div' && props['data-tone'] === 'attention' && props.role === 'status')), /重试同步/)
+await findButton(unsynced, '重试同步').props.onClick()
+assert.deepEqual(posts.at(-1), { action: 'retry-sync' })
 state = syncedState
 await findButton(await render('main'), '重新检测').props.onClick()
 assert.doesNotMatch(text(await render('main')), /DSH 的 REA 注册里没有对应的值/)
