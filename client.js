@@ -41,20 +41,16 @@ window.__ModuleLoader__.load({
       '已重新同步引擎路径': 'Engine paths synced again',
       '引擎路径同步失败': 'Could not sync engine paths',
       '重试同步': 'Retry sync',
-      '已保存的引擎路径已写入 DSH 注册。': 'The saved engine paths are recorded in the DSH registration.',
-      '已保存的引擎路径尚未与 DSH 注册同步。': 'The saved engine paths are out of sync with the DSH registration.',
-      '以下已保存路径尚未与 DSH 注册同步：{}。': 'These saved paths are out of sync with the DSH registration: {}.',
-      '已保存引擎路径，尚未确认 DSH 注册。': 'The engine paths are saved. The DSH registration has yet to be verified.',
-      '引擎配置等待宿主加载。请重新检测，如仍未生效请重启 DSH。': 'The engine configuration is waiting for the host. Re-check, then restart DSH if it is still inactive.',
-      '尚未确认当前宿主使用这些引擎路径。': 'The engine paths in use by the current host are unverified.',
-      '已确认当前宿主使用这些引擎路径。': 'The current host is using these engine paths.',
+      '引擎路径设置已同步到 DSH 注册。': 'The engine path settings are synced to the DSH registration.',
+      '引擎路径设置尚未与 DSH 注册同步。': 'The saved engine paths are out of sync with the DSH registration.',
+      '以下路径设置尚未与 DSH 注册同步：{}。': 'These path settings are out of sync with the DSH registration: {}.',
+      '尚未核对引擎路径设置与 DSH 注册。': 'The engine path settings have yet to be checked against the DSH registration.',
       '例如': 'e.g.',
-      'DSH 的 REA 注册里是另一个值，会话里的 REA 不会用到这里保存的路径。': 'DSH\'s REA registration holds a different value, so sessions will not use the path saved here.',
-      '已保存，但还没有写入 DSH 的 REA 注册，会话里的 REA 读不到它。': 'Saved, but not written to DSH\'s REA registration yet, so REA in a session cannot see it.',
-      '以下路径已保存，但 DSH 的 REA 注册里没有对应的值：{}。检测通过也不代表会话里能用，请重新写入注册。': 'These paths are saved but missing from DSH\'s REA registration: {}. A passing check does not mean sessions can use them; write them to the registration again.',
+      'DSH 注册中的值与当前设置不一致。': 'The value in the DSH registration differs from the current setting.',
+      'DSH 注册中缺少此路径。': 'This path is missing from the DSH registration.',
       '重新注册到 DSH': 'Register with DSH again',
       '路径有效': 'Path found',
-      '已确认路径存在且类型正确，但 REA 还没有验证它能否运行。点击重新检测，让 REA 再检查一次。': 'The path exists and is the right kind of file, but REA has not checked that it runs. Re-check to let REA verify it.',
+      '已确认配置路径存在且类型正确。': 'The configured path exists and has the expected type.',
       '已保存路径，但 REA 命令无法运行，所以还不能验证。请先在上方修复或重装 REA，再重新检测。': 'The path is saved, but the REA command cannot run, so it cannot be verified yet. Fix or reinstall REA above, then re-check.',
       '已保存路径，但 REA 的检测结果里没有这个引擎，所以还不能验证。可以重新检测一次。': 'The path is saved, but REA reported nothing for this engine, so it cannot be verified yet. Try re-checking.',
       '宿主端还是旧版本，尚不支持选择对话框。请在 插件 → 已安装 中把本插件关闭再开启，或直接填写路径。': 'The host is still running an older version of this plugin and cannot open the chooser. Turn the plugin off and on again under Plugins → Installed, or type the path.',
@@ -67,7 +63,7 @@ window.__ModuleLoader__.load({
       '共享运行时依赖': 'Shared runtime dependencies',
       '需 Java': 'Needs Java',
       'NSA 开源反编译与原生二进制分析框架。': 'Open-source decompiler and native binary analysis framework from the NSA.',
-      '下载并解压 Ghidra 12.2+ 发行包，将解压后的根目录路径配置到环境变量 GHIDRA_INSTALL_DIR，同时确保具备兼容版本的 JDK。': 'Download and unpack Ghidra 12.2+, set GHIDRA_INSTALL_DIR to the unpacked root directory, and make sure a compatible JDK is available.',
+      '解压 Ghidra 12.2+ 发行包，将根目录设为 GHIDRA_INSTALL_DIR，并配置兼容的 JDK。Ghidra 12.2 需要 JDK 25 或更新版本。': 'Unpack Ghidra 12.2+, set GHIDRA_INSTALL_DIR to its root directory, and configure a compatible JDK. Ghidra 12.2 requires JDK 25 or newer.',
       '下载 Ghidra': 'Download Ghidra',
       '供 Ghidra 和 jadx 使用的运行时环境。': 'Runtime used by Ghidra and jadx.',
       '若系统 PATH 中尚未配置兼容的 JDK，请安装 Temurin JDK 并设置 JAVA_HOME；如 PATH 已可直接调用 java，REA 也会尝试自动识别。': 'If no compatible JDK is on PATH, install Temurin JDK and set JAVA_HOME. If java already runs from PATH, REA will try to detect it automatically.',
@@ -142,6 +138,7 @@ window.__ModuleLoader__.load({
       '版本待确认': 'Version unconfirmed',
       '宿主已加载 {} 个工具': 'Host has loaded {} tools',
       '宿主未加载': 'Not loaded in host',
+      '刷新工具状态': 'Refresh tool status',
       '正在查询 npm 稳定版…': 'Looking up the stable npm version…',
       '检查中…': 'Checking…',
       '重装最新版': 'Reinstall latest',
@@ -190,7 +187,8 @@ window.__ModuleLoader__.load({
       '用 REA 查看 <应用路径> 的 Electron 入口模块和 preload 脚本。': 'Use REA to inspect the Electron entry module and preload script of <app path>.',
       '用 REA 列出 <文件路径> 中 .NET 程序集的公开类型和入口点。': 'Use REA to list the public types and entry points of the .NET assembly <file path>.',
       'REA 会话示例': 'REA session examples',
-      '开启 REA 后可直接发给助手的逆向分析提示词模板': 'Prompt templates you can send to the assistant once REA is enabled',
+      '开启 REA 后，可复制示例并替换其中的路径': 'After enabling REA, copy an example and replace its placeholder path.',
+      '请先安装或修复 REA，再重试同步。': 'Install or repair REA before retrying sync.',
       'REA 文档': 'REA docs',
       '复制示例：{}': 'Copy example: {}',
       '助手调用 rea_gate 的 on / off 只对本次会话生效，不会改动新会话的默认设置。': 'rea_gate on / off called by the assistant applies to this session only and never changes the default for new sessions.',
@@ -441,9 +439,13 @@ window.__ModuleLoader__.load({
         display: flex; align-items: center; justify-content: space-between;
         gap: 10px 16px; flex-wrap: wrap;
         padding: 10px 16px;
+        background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2));
+        color: var(--dsw-alias-label-secondary);
+        font-size: 12px; line-height: 18px;
+      }
+      .rea-gate .rea-sync-banner[data-tone="attention"] {
         background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent);
         color: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warn-primary));
-        font-size: 12px; line-height: 18px;
       }
       .rea-gate .rea-sync-banner p { flex: 1 1 240px; min-width: 0; }
       .rea-gate .rea-sync-banner button { margin-inline-start: auto; flex: none; }
@@ -813,7 +815,7 @@ window.__ModuleLoader__.load({
     const ENV_EXAMPLES = {
       mac: {
         GHIDRA_INSTALL_DIR: '/opt/homebrew/opt/ghidra/libexec',
-        JAVA_HOME: '/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home',
+        JAVA_HOME: '/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home',
         HOPPER_LAUNCHER_PATH: '/usr/local/bin/hopper',
         REA_IDA_MCP_CONFIG: '~/.config/ida/mcp.json',
         REA_JADX_MCP_JAR: '~/tools/jadx-headless-mcp-0.7.1-all.jar',
@@ -823,7 +825,7 @@ window.__ModuleLoader__.load({
       },
       linux: {
         GHIDRA_INSTALL_DIR: '/opt/ghidra',
-        JAVA_HOME: '/usr/lib/jvm/java-21-openjdk-amd64',
+        JAVA_HOME: '/usr/lib/jvm/java-25-openjdk-amd64',
         HOPPER_LAUNCHER_PATH: '/opt/hopper/bin/Hopper',
         REA_IDA_MCP_CONFIG: '~/.config/ida/mcp.json',
         REA_JADX_MCP_JAR: '~/tools/jadx-headless-mcp-0.7.1-all.jar',
@@ -832,8 +834,8 @@ window.__ModuleLoader__.load({
         REA_KUNA_COMMAND: '/usr/local/bin/kuna',
       },
       win: {
-        GHIDRA_INSTALL_DIR: 'C:\\tools\\ghidra_11.3_PUBLIC',
-        JAVA_HOME: 'C:\\Program Files\\Eclipse Adoptium\\jdk-21',
+        GHIDRA_INSTALL_DIR: 'C:\\tools\\ghidra_12.2_PUBLIC',
+        JAVA_HOME: 'C:\\Program Files\\Eclipse Adoptium\\jdk-25',
         HOPPER_LAUNCHER_PATH: 'C:\\Program Files\\Hopper\\Hopper.exe',
         REA_IDA_MCP_CONFIG: '~\\.config\\ida\\mcp.json',
         REA_JADX_MCP_JAR: '~\\tools\\jadx-headless-mcp-0.7.1-all.jar',
@@ -858,7 +860,7 @@ window.__ModuleLoader__.load({
         name: 'Ghidra',
         dep: t('需 Java'),
         description: t('NSA 开源反编译与原生二进制分析框架。'),
-        setup: t('下载并解压 Ghidra 12.2+ 发行包，将解压后的根目录路径配置到环境变量 GHIDRA_INSTALL_DIR，同时确保具备兼容版本的 JDK。'),
+        setup: t('解压 Ghidra 12.2+ 发行包，将根目录设为 GHIDRA_INSTALL_DIR，并配置兼容的 JDK。Ghidra 12.2 需要 JDK 25 或更新版本。'),
         href: 'https://github.com/NationalSecurityAgency/ghidra/releases',
         label: t('下载 Ghidra'),
       },
@@ -1293,30 +1295,22 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /* Compact single-row overview strip without redundant outer section heading */
-    function engineActivationLabel(activation) {
-      if (!activation) return null
-      if (activation.state === 'ready') return { tone: 'ready', text: t('已确认当前宿主使用这些引擎路径。') }
-      if (activation.state === 'awaiting-host') return { tone: 'attention', text: t('引擎配置等待宿主加载。请重新检测，如仍未生效请重启 DSH。') }
-      return { tone: 'info', text: t('尚未确认当前宿主使用这些引擎路径。') }
-    }
-
     function envSyncSummary(state) {
       const sync = state.envSync
       if (!sync) return null
       const problems = Array.isArray(sync.problems) ? sync.problems : []
-      if (sync.status === 'registered') return { tone: 'ready', message: t('已保存的引擎路径已写入 DSH 注册。'), problems, retryable: false }
+      if (sync.status === 'registered') return { tone: 'ready', message: t('引擎路径设置已同步到 DSH 注册。'), problems, retryable: false }
       if (sync.status === 'out-of-sync' || problems.length > 0) {
         return {
           tone: 'attention',
           message: problems.length > 0
-            ? tt`以下已保存路径尚未与 DSH 注册同步：${problems.map(({ name }) => name).join('、')}。`
-            : t('已保存的引擎路径尚未与 DSH 注册同步。'),
+            ? tt`以下路径设置尚未与 DSH 注册同步：${problems.map(({ name }) => name).join('、')}。`
+            : t('引擎路径设置尚未与 DSH 注册同步。'),
           problems,
           retryable: sync.retryable !== false,
         }
       }
-      if (sync.status === 'unverified') return { tone: 'info', message: t('已保存引擎路径，尚未确认 DSH 注册。'), problems, retryable: sync.retryable === true }
+      if (sync.status === 'unverified') return { tone: 'info', message: t('尚未核对引擎路径设置与 DSH 注册。'), problems, retryable: sync.retryable === true }
       return null
     }
 
@@ -1330,13 +1324,13 @@ window.__ModuleLoader__.load({
         : registration === 'missing' ? t('DSH 未注册')
           : registration ? t('DSH 注册异常') : t('DSH 注册待确认')
       const toolCount = state.registeredTools ?? 0
-      const activation = engineActivationLabel(state.engineActivation)
-      const sync = envSyncSummary(state)
+      const firstCheck = state.checks === 'pending' && !state.checkedAt
+      const awaitingTools = !firstCheck && registered && toolCount === 0
       const toolsNotice = toolCount > 0 && registration === 'missing'
         ? t('本机注册已移除，但宿主仍显示已加载工具，可重新检测确认。')
-        : (toolCount === 0 && state.installed ? t('工具尚未加载到当前宿主，重新检测后如仍未生效可重启 DSH。') : null)
+        : awaitingTools ? t('工具尚未加载到当前宿主，重新检测后如仍未生效可重启 DSH。') : null
 
-      const canMaintain = state.installed && !['missing', 'unavailable'].includes(state.cli)
+      const canMaintain = !firstCheck && state.installed && !['missing', 'unavailable'].includes(state.cli)
       const isLifecycleOp = (op) => Boolean(op && !['load', 'preference'].includes(op) && !op.startsWith('engine-'))
       const localFeedback = isLifecycleOp(feedback?.operation) ? feedback : null
       const primary = versionAction(state, updateLookup.latest, Boolean(updateLookup.error))
@@ -1364,12 +1358,9 @@ window.__ModuleLoader__.load({
                 (state.installed || toolCount > 0) && h('span', { className: 'rea-badge', 'data-tone': toolCount > 0 ? 'ready' : 'idle' },
                   toolCount > 0 ? tt`宿主已加载 ${toolCount} 个工具` : t('宿主未加载'),
                 ),
-                activation && h('span', { className: 'rea-badge', 'data-tone': activation.tone },
-                  activation.text,
-                ),
               ),
               h('p', { className: 'rea-muted rea-overview-hint', role: 'status' },
-                [updateLookup.checking ? t('正在查询 npm 稳定版…') : primary.hint, toolsNotice].filter(Boolean).join(' · '),
+                [firstCheck ? t('正在读取本机状态…') : updateLookup.checking ? t('正在查询 npm 稳定版…') : primary.hint, toolsNotice].filter(Boolean).join(' · '),
               ),
             ),
             h('div', { className: 'rea-actions rea-setting-actions' },
@@ -1382,8 +1373,11 @@ window.__ModuleLoader__.load({
                 variant: 'primary', size: 'sm', disabled: busy,
                 onClick: () => run({ action: 'reinstall' }, 'reinstall'),
               }, t('重新安装 REA')),
-              h(Button, { variant: primary.secondary ? 'outline' : 'primary', size: 'sm', disabled: busy, onClick: start },
-                updateLookup.checking ? t('检查中…') : primary.label),
+              awaitingTools && primary.action !== 'reload' && h(Button, {
+                variant: 'outline', size: 'sm', disabled: busy, onClick: () => load(true),
+              }, t('刷新工具状态')),
+              h(Button, { variant: primary.secondary || firstCheck ? 'outline' : 'primary', size: 'sm', disabled: busy || firstCheck, onClick: start },
+                firstCheck ? t('检测中…') : updateLookup.checking ? t('检查中…') : primary.label),
             ),
           ),
           canMaintain && h('div', { className: 'rea-row rea-setting-row rea-maintenance-bar rea-divider' },
@@ -1492,7 +1486,7 @@ window.__ModuleLoader__.load({
       const { id, available, checked, configured } = engine
       const needsCheck = Boolean(checked && configured && !available)
       const pathOnly = Boolean(available && engine.verdict === 'path')
-      const state = available ? 'ready' : needsCheck ? 'attention' : 'idle'
+      const state = available && !pathOnly ? 'ready' : needsCheck ? 'attention' : 'idle'
       const tone = pathOnly ? 'info' : available ? 'ready' : needsCheck ? 'attention' : configured ? 'info' : 'idle'
       const status = pathOnly ? t('路径有效')
         : available ? t('可用')
@@ -1615,8 +1609,8 @@ window.__ModuleLoader__.load({
         ),
         variable.sync && variable.sync !== 'ok' && h('p', { className: 'rea-env-error', role: 'status' },
           variable.sync === 'different'
-            ? t('DSH 的 REA 注册里是另一个值，会话里的 REA 不会用到这里保存的路径。')
-            : t('已保存，但还没有写入 DSH 的 REA 注册，会话里的 REA 读不到它。')),
+            ? t('DSH 注册中的值与当前设置不一致。')
+            : t('DSH 注册中缺少此路径。')),
         pickError && h('p', { className: 'rea-env-error', role: 'alert' }, pickError),
       )
     }
@@ -1710,7 +1704,7 @@ window.__ModuleLoader__.load({
             available
               ? h('div', { className: 'rea-diag-flat', 'data-tone': engine.verdict === 'path' ? 'idle' : 'ready' },
                 h('p', null, engine.verdict === 'path'
-                  ? t('已确认路径存在且类型正确，但 REA 还没有验证它能否运行。点击重新检测，让 REA 再检查一次。')
+                  ? t('已确认配置路径存在且类型正确。')
                   : t('本机引擎检测通过。')),
                 passedDetails.length > 0 && h('div', { className: 'rea-path-code', dir: 'ltr' }, passedDetails.join(' · ')),
               )
@@ -1804,6 +1798,8 @@ window.__ModuleLoader__.load({
         checkedAt ? tt`上次检测 ${checkedAt}` : null,
       ].filter(Boolean)
       const sync = envSyncSummary(state)
+      const syncing = pending === 'engine-sync'
+      const needsRea = state.cli === 'missing' || state.cli === 'unavailable'
 
       return h(Section, {
         title: t('分析引擎与依赖'),
@@ -1820,8 +1816,9 @@ window.__ModuleLoader__.load({
             'data-tone': sync.tone,
             role: 'status',
           },
-            h('p', null, sync.message),
-            sync.retryable && h(Button, {
+            h('p', null, syncing ? operationMeta('engine-sync').pending : sync.message,
+              sync.retryable && needsRea ? ` ${t('请先安装或修复 REA，再重试同步。')}` : null),
+            sync.retryable && !needsRea && h(Button, {
               variant: 'outline', size: 'sm', disabled: Boolean(pending),
               onClick: () => run({ action: 'retry-sync' }, 'engine-sync'),
             }, t('重试同步')),
@@ -1874,7 +1871,7 @@ window.__ModuleLoader__.load({
               onClick: () => setOpen((v) => !v),
             },
               h('div', { className: 'rea-label' }, t('REA 会话示例')),
-              h('p', { className: 'rea-muted' }, t('开启 REA 后可直接发给助手的逆向分析提示词模板')),
+              h('p', { className: 'rea-muted' }, t('开启 REA 后，可复制示例并替换其中的路径')),
             ),
             h('div', { className: 'rea-disclosure-right' },
               h(DownloadLink, { href: 'https://github.com/morluto/rea', plain: true, label: t('REA 文档') }, t('REA 文档')),

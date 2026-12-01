@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "REA management",
-    "description": "Install, update and check REA. Control tool visibility per session."
+    "description": "Control REA tool visibility per session. New sessions start with REA off by default. Use the REA menu in the composer to switch the current session. Open REA in the sidebar to install or update REA, check local engines and dependencies, and verify or retry engine path sync with the DSH registration."
   }
 }

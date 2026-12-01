@@ -1,6 +1,6 @@
 # dsh-rea-gate
 
-REA registers roughly 263 `mcp__rea__*` tools on every DSH session. Most sessions never use them, and their schemas cost context on every request. This bundle keeps REA installed once for the whole host and decides **per session** whether those tools are visible to the model. New sessions start closed unless you change the default.
+REA can register hundreds of `mcp__rea__*` tools in DSH. Most sessions never use them, and their schemas cost context on every request. This bundle keeps REA installed once for the whole host and decides **per session** whether those tools are visible to the model. New sessions start closed unless you change the default.
 
 ## What it does
 
@@ -97,7 +97,7 @@ The tests use a small React stand-in, so no browser is needed.
 
 ## 中文
 
-REA 会向每个会话注册约 263 个 `mcp__rea__*` 工具，大多数会话用不到，schema 还会占用上下文。这个插件让 REA 在宿主中只安装一次，按会话决定工具是否对模型可见，默认关闭。
+REA 可以在 DSH 中注册数百个 `mcp__rea__*` 工具。可见工具的 schema 会占用会话上下文。这个插件让 REA 在宿主中只安装一次，按会话决定工具是否对模型可见，默认关闭。
 
 - 安装：在 **插件 → 发现** 里搜索 REA 安装，装完重启 DSH；命令行环境用 `dsh plugin --profile <profile> add dsh-rea-gate`。Desktop 的 `desktop` profile 由应用管理，请走「发现」。
 - **REA 管理**：打开侧栏 **REA** 或插件详情页，查看 DSH 注册状态和宿主已加载的工具数。「新会话默认启用 REA」只影响之后创建的会话。见[管理面板截图](#manage-rea-from-the-sidebar)。

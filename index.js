@@ -229,6 +229,12 @@ export function apply(ctx) {
     const sync = envSyncView(state, dshRegistration())
     const output = [...logs, result.ok ? '' : result.err || result.out].filter(Boolean).join('\n').slice(0, 8_000)
     const done = (ok, message) => ({ ok, ...(ok ? {} : { status: 422 }), message: [message, output].filter(Boolean).join('\n') })
+    if (!result.ok && sync?.status === 'registered') {
+      return done(false, tr(
+        '引擎路径与 DSH 注册一致，但 REA 注册命令执行失败。请查看输出后使用「重新注册」。',
+        'The engine paths match the DSH registration, but the REA registration command failed. Review the output and use Re-register.',
+      ))
+    }
     if (!result.ok || (process.env.REA_GATE_SKIP_DOCTOR !== '1' && sync?.status !== 'registered')) {
       return done(false, tr(
         '引擎路径已保存在插件中，DSH 注册同步尚未通过。请检查输出后重试同步。',
@@ -677,25 +683,16 @@ export function apply(ctx) {
       ? false
       : Boolean(registration || registered > 0 || tools > 0)
     const brewPrefix = detectHomebrewPrefix()
-    // The paths saved in the panel only work in a session if DSH's REA
-    // registration carries them too; `rea doctor` cannot tell.
-    const envSync = envSyncView(state, registration)
-    const envProblems = envSync?.problems ?? []
-    const problemOf = new Map(envProblems.map(({ name, state: problem }) => [name, problem]))
+    const hasSavedEnv = Object.keys(state.env).length > 0 || state.clearedEnv.size > 0
+    const envSync = hasSavedEnv ? envSyncView(state, registration) : null
+    const problemOf = new Map(envSync?.problems.map(({ name, state: problem }) => [name, problem]))
     const engines = doctorEngineState(report, state, brewPrefix, tr).map((engine) => ({
       ...engine,
-      variables: engine.variables.map((variable) => (envSync
-        ? { ...variable, sync: problemOf.get(variable.name) ?? 'ok' }
-        : variable)),
+      variables: engine.variables.map((variable) => {
+        const problem = problemOf.get(variable.name)
+        return problem ? { ...variable, sync: problem } : variable
+      }),
     }))
-    const engineActivation = envSync
-      ? {
-        state: envSync.status === 'registered'
-          ? (liveServer?.state === 'connected' ? 'ready' : 'awaiting-host')
-          : envSync.status,
-        liveServer: liveServer?.state ?? 'unknown',
-      }
-      : null
     return {
       open,
       // The gate is closed but the session can still see REA tools.
@@ -722,9 +719,8 @@ export function apply(ctx) {
       default: state.default,
       sessionKnown: entry !== undefined,
       capabilities: { homebrew: Boolean(brewPrefix) },
-      // `null` when the registration could not be read back.
+      // There is no synchronization status until a path is saved or cleared.
       envSync,
-      engineActivation,
       engines,
     }
   }

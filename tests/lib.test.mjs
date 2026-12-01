@@ -123,8 +123,17 @@ assert.equal(calls.length, 1, 'a network failure is not retried')
 // With no `rea doctor` verdict, a saved engine path is checked locally instead of staying "unverified".
 const jar = join(root, 'jadx-headless-mcp-0.8.0-all.jar')
 writeFileSync(jar, 'jar')
-const javaDir = jdk(join(root, 'jdk-for-jadx'))
+const javaName = process.platform === 'win32' ? 'java.exe' : 'java'
+const javaDir = jdk(join(root, 'jdk-for-jadx'), javaName)
+const invalidJdk = join(root, 'invalid-jdk')
+mkdirSync(join(invalidJdk, 'bin', javaName), { recursive: true })
+assert.equal(probeJavaHome({ JAVA_HOME: invalidJdk }, null).available, false, 'a launcher directory is not a JDK')
 const engineFor = (id, values) => doctorEngineState(null, { env: values }, null, tr).find((engine) => engine.id === id)
+assert.equal(engineFor('adb', { REA_ADB_PATH: root }).available, false)
+assert.match(engineFor('apktool', { REA_APKTOOL_COMMAND: tool }).checks[0].detail, /not an executable file/)
+const adbLauncher = join(root, process.platform === 'win32' ? 'adb.exe' : 'adb')
+writeFileSync(adbLauncher, 'fixture', { mode: 0o755 })
+assert.equal(engineFor('adb', { REA_ADB_PATH: adbLauncher }).available, true)
 const withJava = engineFor('jadx', { REA_JADX_MCP_JAR: jar, JAVA_HOME: javaDir })
 assert.deepEqual([withJava.checked, withJava.configured, withJava.available], [true, true, true])
 assert.deepEqual(withJava.checks.map((check) => check.name), ['jadx', 'java'])
@@ -162,6 +171,9 @@ assert.equal(withJava.verdict, 'path')
 assert.equal(engineFor('jadx', {}).verdict, 'none')
 assert.equal(engineFor('java', { JAVA_HOME: javaDir }).verdict, 'local')
 assert.equal(doctorEngineState({ providerInspections: [{ id: 'jadx', configured: true, available: true, checks: [] }] }, { env: {} }, null, tr).find((engine) => engine.id === 'jadx').verdict, 'rea')
+const emptyInspection = doctorEngineState({ providerInspections: [{ id: 'ghidra' }] }, { env: {} }, null, tr).find(({ id }) => id === 'ghidra')
+assert.equal(emptyInspection.verdict, 'none')
+assert.notEqual(emptyInspection.available, true)
 
 // The registration read-back: what DSH's REA entry actually carries.
 const patch = '[ { insert: [ { id: rea-mcp, name: "@deepseek-ai/dsh-mcp-client", config: { serverName: rea, transport: stdio, command: "C:\\\\Program Files\\\\nodejs\\\\node.exe", args: [ rea, mcp ], env: { JAVA_HOME: "C:\\\\Program Files\\\\jdk, 21", REA_ADB_PATH: \'it\'\'s\', GHIDRA_INSTALL_DIR: /opt/ghidra } } } ] } ]'

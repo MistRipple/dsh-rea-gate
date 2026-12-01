@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "REA 管理",
-    "description": "安装、更新和检查 REA，按会话控制工具可见性。",
+    "description": "按会话控制 REA 工具可见性，新会话默认关闭。在输入框的 REA 下拉中切换当前会话。打开侧栏「REA」可安装或更新 REA、检查本机引擎和依赖、核对引擎路径与 DSH 注册，并在同步失败时重试。",
     "detail": "docs/DETAIL.md"
   }
 }

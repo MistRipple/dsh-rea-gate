@@ -1,7 +1,7 @@
 {
   "name": "dsh-rea-gate",
   "version": "0.6.2",
-  "description": "Per-session gate for REA: keep the reverse-engineering toolset installed but expose it only in the sessions that ask for it.",
+  "description": "Control REA tool visibility per session and check local engines, dependencies, and DSH registration from the sidebar.",
   "license": "MIT",
   "author": "MistRipple",
   "repository": {

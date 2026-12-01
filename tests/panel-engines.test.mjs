@@ -15,7 +15,7 @@ let state = {
   checkedAt: Date.now(),
   default: false,
   registration: { state: 'aligned', path: '/Users/example/.dsh/cordis.patch.yml' },
-  engineActivation: { state: 'ready' },
+  doctor: { liveServer: 'unknown' },
   envSync: { status: 'registered', problems: [], retryable: false },
   capabilities: { homebrew: true },
   workspaces: [{ path: '/Users/example/code/sample-app', open: true }],
@@ -155,9 +155,19 @@ globalThis.fetch = async (_url, init) => {
 const { render } = mountClient()
 const initial = await render('main')
 
-// Overview shows loaded tool count and version.
+// An unknown live-server diagnosis does not obscure environment health.
 assert.match(text(initial), /REA 6\.10\.1 DSH 已注册 宿主已加载 263 个工具/)
-assert.match(text(initial), /已确认当前宿主使用这些引擎路径/)
+assert.match(text(initial), /引擎路径设置已同步到 DSH 注册/)
+assert.doesNotMatch(text(initial), /重启 DSH|尚未确认当前宿主使用这些引擎路径/)
+
+const loadedState = state
+state = { ...state, registeredTools: 0 }
+await findButton(initial, '重新检测').props.onClick()
+const awaitingTools = await render('main')
+assert.match(text(awaitingTools), /工具尚未加载到当前宿主，重新检测后如仍未生效可重启 DSH/)
+assert.doesNotMatch(text(awaitingTools), /引擎配置等待宿主加载|尚未确认当前宿主使用这些引擎路径/)
+state = loadedState
+await findButton(awaitingTools, '刷新工具状态').props.onClick()
 
 // Ready engine (Ghidra) starts collapsed and shows its detected version badge.
 const ghidraTrigger = findButton(initial, 'Ghidra')
@@ -201,7 +211,10 @@ state = {
     : engine),
 }
 await findButton(await render('main'), '重新检测').props.onClick()
-const kunaPathOnly = findButton(await render('main'), 'Kuna')
+const withPathOnly = await render('main')
+const kunaPathOnly = findButton(withPathOnly, 'Kuna')
+assert.match(text(withPathOnly), /可用 1 \/ 7 · 需检查 1/)
+assert.equal(findElement(kunaPathOnly, ({ props }) => props.className === 'rea-engine-mark').props['data-state'], 'idle')
 assert.match(text(kunaPathOnly), /路径有效/)
 assert.doesNotMatch(text(kunaPathOnly), /可用/)
 
@@ -209,15 +222,17 @@ assert.doesNotMatch(text(kunaPathOnly), /可用/)
 const syncedState = state
 state = {
   ...state,
-  engineActivation: { state: 'unverified' },
   envSync: { status: 'out-of-sync', retryable: true, problems: [{ name: 'REA_JADX_MCP_JAR', state: 'missing' }] },
   engines: state.engines.map((engine) => engine.id === 'jadx'
-    ? { ...engine, variables: engine.variables.map((variable) => ({ ...variable, value: '/x/jadx.jar', set: true, sync: 'missing' })) }
+    ? { ...engine, variables: engine.variables.map((variable) => variable.name === 'REA_JADX_MCP_JAR'
+       ? { ...variable, value: '/x/jadx.jar', set: true, sync: 'missing' } : variable) }
     : engine),
 }
 await findButton(await render('main'), '重新检测').props.onClick()
 const unsynced = await render('main')
-assert.match(text(unsynced), /以下已保存路径尚未与 DSH 注册同步：REA_JADX_MCP_JAR/)
+assert.match(text(unsynced), /以下路径设置尚未与 DSH 注册同步：REA_JADX_MCP_JAR/)
+assert.match(text(unsynced), /DSH 注册中缺少此路径/)
+assert.doesNotMatch(text(unsynced), /会话里的 REA|尚未确认当前宿主使用这些引擎路径|重启 DSH/)
 assert.match(text(findElement(unsynced, ({ type, props }) => type === 'div' && props['data-tone'] === 'attention' && props.role === 'status')), /重试同步/)
 await findButton(unsynced, '重试同步').props.onClick()
 assert.deepEqual(posts.at(-1), { action: 'retry-sync' })
@@ -225,11 +240,16 @@ assert.match(text(await render('main')), /DSH registration is unavailable/)
 state = { ...state, envSync: { status: 'unverified', retryable: true, problems: [] } }
 await findButton(await render('main'), '重新检测').props.onClick()
 const unverified = await render('main')
-assert.match(text(unverified), /已保存引擎路径，尚未确认 DSH 注册/)
+assert.match(text(unverified), /尚未核对引擎路径设置与 DSH 注册/)
 assert.ok(findButton(unverified, '重试同步'))
+state = { ...state, cli: 'missing' }
+await findButton(await render('main'), '重新检测').props.onClick()
+const missingCli = await render('main')
+assert.match(text(missingCli), /请先安装或修复 REA，再重试同步/)
+assert.equal(findButton(missingCli, '重试同步'), undefined)
 state = syncedState
 await findButton(await render('main'), '重新检测').props.onClick()
-assert.doesNotMatch(text(await render('main')), /DSH 的 REA 注册里没有对应的值/)
+assert.doesNotMatch(text(await render('main')), /DSH 注册中缺少此路径/)
 
 // Section meta summarizes readiness without extra filter tabs.
 assert.match(text(withJadx), /可用 1 \/ 7 · 需检查 1/)

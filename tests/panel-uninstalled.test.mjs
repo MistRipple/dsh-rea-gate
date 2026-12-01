@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { findButton, findElement, mountClient, text } from './client-fixture.mjs'
 
-let state = { installed: false, cli: 'missing', registration: { state: 'missing' }, registeredTools: 0 }
+let state = { installed: false, cli: null, registration: null, registeredTools: 0, checks: 'pending' }
 const posts = []
 let checkFails = false
 let latest = '6.10.2'
@@ -37,6 +37,12 @@ globalThis.fetch = async (url, init) => {
 
 const { render, slots } = mountClient()
 
+const pending = await render('main')
+assert.match(text(pending), /正在读取本机状态/)
+assert.equal(findButton(pending, '检测中…')?.props.disabled, true)
+assert.equal(findButton(pending, '安装 REA'), undefined)
+state = { ...state, cli: 'missing', registration: { state: 'missing' }, checks: 'done', checkedAt: Date.now() }
+await findButton(pending, '重新检测').props.onClick()
 const tree = await render('main')
 assert.match(text(tree), /REA 未安装 DSH 未注册/)
 assert.equal(findButton(tree, '检查更新'), undefined)
@@ -107,8 +113,10 @@ assert.match(text(findElement(await render('main'), ({ type }) => type === 'pre'
 
 state = { ...state, registration: { state: 'stale' } }
 await findButton(await render('main'), '重新检测').props.onClick()
-assert.ok(findButton(await render('main'), '修复注册'))
-await findButton(await render('main'), '修复注册').props.onClick()
+const staleRegistration = await render('main')
+assert.ok(findButton(staleRegistration, '修复注册'))
+assert.doesNotMatch(text(staleRegistration), /重启 DSH/)
+await findButton(staleRegistration, '修复注册').props.onClick()
 assert.deepEqual(posts.at(-1)?.body, { action: 'install' })
 
 assert.equal(slots.get('sidebar.panellist').component({ size: 16 }).type, 'svg')
