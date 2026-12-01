@@ -32,7 +32,25 @@ The Desktop app owns its `desktop` profile and refuses `dsh plugin --profile des
 
 ## Usage
 
-Open the **REA** row in the sidebar, the plugin's detail page under **Plugins**, or the **REA** dropdown at the lower left of a session's input box, right of the permission control. The panel and the plugin page set how new sessions start; the dropdown switches only its own session.
+The screenshots below show the Chinese interface on macOS. The panel follows the browser language.
+
+### Manage REA from the sidebar
+
+Open **REA** in the sidebar or open **dsh-rea-gate** under **Plugins**. The management panel shows the REA CLI version, DSH registration, and the number of tools loaded by the host. **Enable REA in new sessions by default** (新会话默认启用 REA) sets the starting state for future sessions.
+
+![REA management panel showing the DSH registration, loaded tool count, and new-session default](docs/screenshots/rea-management.webp)
+
+### Enable REA for one session
+
+Open the **REA** dropdown in the lower-left corner of the composer, next to the permission control. Select **Turn REA on** (开启 REA) to make the tools visible to the current session or **Turn REA off** (关闭 REA) to hide them again. The change takes effect in the same session.
+
+![Session dropdown showing Turn REA on and Turn REA off, with the off option selected](docs/screenshots/rea-session-menu.webp)
+
+### Check engine setup
+
+Expand an engine under **Analysis engines and dependencies** (分析引擎与依赖) to see its paths and local checks. The example shows Ghidra 12.2 passing its local check with JDK 25. Use **Save and check** (保存并检测) after editing a path. If registration sync fails, the panel keeps the saved path and offers **Retry sync** (重试同步).
+
+![Expanded Ghidra 12.2 panel showing GHIDRA_INSTALL_DIR, JAVA_HOME, and a passing local JDK 25 check](docs/screenshots/ghidra-diagnostics.webp)
 
 The agent can also use the tool directly:
 
@@ -82,7 +100,9 @@ The tests use a small React stand-in, so no browser is needed.
 REA 会向每个会话注册约 263 个 `mcp__rea__*` 工具，大多数会话用不到，schema 还会占用上下文。这个插件让 REA 在宿主中只安装一次，按会话决定工具是否对模型可见，默认关闭。
 
 - 安装：在 **插件 → 发现** 里搜索 REA 安装，装完重启 DSH；命令行环境用 `dsh plugin --profile <profile> add dsh-rea-gate`。Desktop 的 `desktop` profile 由应用管理，请走「发现」。
-- 使用：侧栏 **REA**、插件详情页、输入框左下角的 REA 下拉，或 `rea_gate` 工具（仅 `status` / `on` / `off`；安装、更新、卸载只能在面板里操作）。
+- **REA 管理**：打开侧栏 **REA** 或插件详情页，查看 DSH 注册状态和宿主已加载的工具数。「新会话默认启用 REA」只影响之后创建的会话。见[管理面板截图](#manage-rea-from-the-sidebar)。
+- **当前会话**：在输入框左下角的 **REA** 下拉中选「开启 REA」或「关闭 REA」。助手也可以调用 `rea_gate status`、`on` 或 `off`。见[会话开关截图](#enable-rea-for-one-session)。
+- **引擎检查**：在「分析引擎与依赖」中展开条目，查看路径和本机检测结果。修改路径后点击「保存并检测」，注册同步失败时可点「重试同步」。见 [Ghidra 配置截图](#check-engine-setup)。
 - 状态：`$DSH_HOME/rea-gate.json`。只保存一个全局默认（新会话的初始状态）。输入框里的 REA 下拉和助手调用的 `rea_gate on/off` 都只改当前会话，互不影响，也不写文件；改全局默认不会动运行中的会话。旧版本保存的工作区规则会被忽略。
 - 注意：`install` 会执行 `rea setup --client dsh --yes`，缺 CLI 时先 `npm install --global rea-agents@latest`；`uninstall` 执行 `rea uninstall`，会清理 REA 为**所有客户端**创建的注册和技能文件（该命令不支持按客户端限定），面板会先要求确认。`检查更新` 会访问 npm registry。Ghidra 12.2 需要 JDK 25+，面板会检查 JDK 的真实版本；一键安装引擎保留旧版本，注册同步失败时可重试，不会先删掉原来的目录。引擎环境变量必须是真实存在的绝对路径（支持 `~`）。界面语言跟随浏览器（中文或英文）。
 
