@@ -1,6 +1,6 @@
 {
   "name": "dsh-rea-gate",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Control REA tool visibility per session and check local engines, dependencies, and DSH registration from the sidebar.",
   "license": "MIT",
   "author": "MistRipple",
