@@ -1316,7 +1316,7 @@ window.__ModuleLoader__.load({
           retryable: sync.retryable !== false,
         }
       }
-      if (sync.status === 'unverified') return { tone: 'info', message: t('已保存引擎路径，尚未确认 DSH 注册。'), problems, retryable: false }
+      if (sync.status === 'unverified') return { tone: 'info', message: t('已保存引擎路径，尚未确认 DSH 注册。'), problems, retryable: sync.retryable === true }
       return null
     }
 
@@ -1751,7 +1751,7 @@ window.__ModuleLoader__.load({
       const [toggled, setToggled] = React.useState({})
       const checking = pending === 'load'
       const settling = !checking && state.checks === 'pending'
-      const checkFailure = feedback?.operation === 'load' ? feedback : null
+      const sectionFeedback = ['load', 'engine-sync'].includes(feedback?.operation) ? feedback : null
       const checkedAt = state.checkedAt && new Date(state.checkedAt).toLocaleTimeString(LOCALE === 'zh' ? 'zh-CN' : undefined, { hour: '2-digit', minute: '2-digit' })
 
       const rawEngines = [...(state.engines ?? [])]
@@ -1814,9 +1814,9 @@ window.__ModuleLoader__.load({
         }, checking ? t('检测中…') : t('重新检测')),
       },
         h('div', { className: 'rea-group' },
-          checkFailure && h('div', { className: 'rea-content' }, h(Feedback, { feedback: checkFailure, onDismiss: dismissFeedback })),
+          sectionFeedback && h('div', { className: 'rea-content' }, h(Feedback, { feedback: sectionFeedback, onDismiss: dismissFeedback })),
           sync && h('div', {
-            className: checkFailure ? 'rea-sync-banner rea-divider' : 'rea-sync-banner',
+            className: sectionFeedback ? 'rea-sync-banner rea-divider' : 'rea-sync-banner',
             'data-tone': sync.tone,
             role: 'status',
           },
@@ -1827,7 +1827,7 @@ window.__ModuleLoader__.load({
             }, t('重试同步')),
           ),
           groups.map((group, groupIndex) => {
-            const hasAbove = groupIndex > 0 || checkFailure || Boolean(sync)
+            const hasAbove = groupIndex > 0 || sectionFeedback || Boolean(sync)
             return h('div', { key: group.id },
               showGroupHeads && h('div', { className: hasAbove ? 'rea-subhead rea-divider' : 'rea-subhead' },
                 h('span', null, group.title),

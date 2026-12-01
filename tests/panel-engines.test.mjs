@@ -221,6 +221,12 @@ assert.match(text(unsynced), /以下已保存路径尚未与 DSH 注册同步：
 assert.match(text(findElement(unsynced, ({ type, props }) => type === 'div' && props['data-tone'] === 'attention' && props.role === 'status')), /重试同步/)
 await findButton(unsynced, '重试同步').props.onClick()
 assert.deepEqual(posts.at(-1), { action: 'retry-sync' })
+assert.match(text(await render('main')), /DSH registration is unavailable/)
+state = { ...state, envSync: { status: 'unverified', retryable: true, problems: [] } }
+await findButton(await render('main'), '重新检测').props.onClick()
+const unverified = await render('main')
+assert.match(text(unverified), /已保存引擎路径，尚未确认 DSH 注册/)
+assert.ok(findButton(unverified, '重试同步'))
 state = syncedState
 await findButton(await render('main'), '重新检测').props.onClick()
 assert.doesNotMatch(text(await render('main')), /DSH 的 REA 注册里没有对应的值/)
